@@ -1,0 +1,63 @@
+# Advisor Auto Skill
+
+[简体中文](README.zh-CN.md)
+
+Take a research task from specification through implementation and independent review in Antigravity. Ask for a plan-only pass when you want to approve the design before coding.
+
+## How the loop works
+
+1. The `research-advisor` skill turns your goal into acceptance criteria and calls the native `planner` subagent.
+2. The planner writes `.research/SPEC.md`, delegates implementation when the design is settled, and runs verification. It saves the tracked diff to `.research/latest.patch`, records key results in `.research/metrics.log`, and lists relevant new untracked files in its handoff.
+3. Carbon and Astra review the same artifacts independently in read-only sessions. The advisor compares their findings, sends agreed fixes back to the planner, and resumes the reviewers for the next round.
+
+The package also includes paper-figure rules for accessible colors, redundant visual encodings, captions, and vector output.
+
+## Prerequisites
+
+- Antigravity and Python 3.8 or newer. Run `python3 install.py` directly if you don't use Bash.
+- Enable the [`agy-codex-worker` MCP plugin](https://github.com/LaymanBrian/agy-codex-worker) and configure its Antigravity and Codex backends with access to the reviewer models. Dual review requires its `start_codex_task` and `wait_codex_task` tools. The standalone `codex-worker` skill can substitute for planner implementation, but cannot run Carbon.
+
+## Install in one mode per workspace
+
+Run these commands from this checkout. Choose workspace mode for a single project, or plugin mode for global discovery. Using both in one workspace can register the same components twice.
+
+### Workspace: one project
+
+```sh
+./install.sh --mode workspace --target /path/to/project
+./install.sh --mode workspace --target /path/to/project --uninstall
+```
+
+This installs the planner, skill, rubric, and `paper-figures.md` rule in the project's `.agents/`. Without `--target`, the destination project is the current directory. Add `/.research/` to the consuming project's `.gitignore` to keep review sessions, patches, and local metrics out of version control.
+
+### Plugin: global Antigravity
+
+```sh
+./install.sh                       # copy to ~/.gemini/config/plugins/
+./install.sh --uninstall
+```
+
+Use `--link` instead of the default `--copy` to keep the installed entries linked to this checkout. Keep the checkout in place while using links. Use `--plugins-dir /alternate/plugins` to choose an alternate destination; this does not change which directories Antigravity searches. Use the same destination for uninstall.
+
+Global plugin mode applies the paper-figure rules across all conversations. Toggle the rules in Antigravity's **Customizations** UI if you do not want them active globally.
+
+Both modes support `--dry-run` to preview changes. Reinstalling is safe when managed entries are unchanged. If an install or uninstall reports a conflict, review the named path before using `--force` to replace or remove it.
+
+## Reviewer settings
+
+| Reviewer | Backend | Model | Effort |
+| --- | --- | --- | --- |
+| Carbon | `agy` | `carbon` | `medium` (passed explicitly) |
+| Astra | `codex` | `gpt-6.2-astra` | `medium` |
+
+Override a reviewer's backend, model, or effort in your request. For project defaults, merge an `overrides` object into `.research/review_sessions.json`, leaving any other fields in place:
+
+```json
+{
+  "overrides": {
+    "astra": {"effort": "high"}
+  }
+}
+```
+
+Request overrides take precedence. Reviews always run read-only, and the advisor starts a new session when the research task or that reviewer's settings change.

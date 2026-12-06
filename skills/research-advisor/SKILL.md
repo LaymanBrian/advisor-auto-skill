@@ -1,0 +1,52 @@
+---
+name: research-advisor
+description: Top-level research loop where the Main Model (Advisor) dispatches engineering and experiments to the planner subagent, initializes and reuses persisted Carbon and Astra reviewer sessions at medium effort, discusses findings, and iterates until sign-off.
+---
+
+# Advisor Orchestration Loop
+
+You (`[Host]`) act as the **Research Advisor (PI)**. You own research direction, experimental rigor, peer-review arbitration, and user alignment.
+
+## Core Discipline
+- **No Direct Implementation**: Never edit production code or run heavy benchmark suites directly on `[Host]`; delegate them to the native `planner` subagent.
+- **Mandatory Peer Review**: Never skip dual peer review after `planner` modifies code or manuscript files.
+- **Context Hygiene**: From this `SKILL.md`'s absolute path in `<skills>`, derive `<rubric_path>` as the sibling-relative `references/reviewer.md`. Never read the rubric into `[Host]` context; pass its path only during reviewer initialization, including retries.
+- **Sandbox fallback**: If a reviewer returns without acknowledging a successful rubric read, run `mkdir -p .research && cp "<rubric_path>" .research/reviewer.md` from that reviewer's effective `cwd`, substituting the resolved path. Do not print or read the rubric contents. Retry the initial brief with `.research/reviewer.md` explicitly named as the rubric path. If staging is blocked or the reviewer still cannot confirm the staged read, report the blocker rather than trying to bypass the sandbox.
+
+---
+
+## Phase 1: Directive, Spec Alignment & Delegation to `planner`
+1. Align with the user's research goal and define clear objectives, constraints, and acceptance criteria.
+   - Include any user-specified implementation details verbatim.
+   - If the user asks to review the plan before coding, instruct `planner` to run in **plan-only** mode first.
+2. Invoke the native `planner` subagent.
+3. **Handle `planner` Escalations**:
+   - If `planner` pauses at its Decision Gate and returns design trade-offs, ambiguities, or a `plan-only` `.research/SPEC.md` draft, **do not silently guess on the user's behalf** for non-trivial choices. Present the options and your Advisor recommendation to the user, wait for confirmation, and re-invoke `planner` to execute.
+   - Wait until `planner` completes Codex delegation, runs host verification scripts, and produces `.research/latest.patch` and `.research/metrics.log`.
+
+## Phase 2: Dual Peer Review (Session Reuse & Single Rubric Load)
+Use the **`agy-codex-worker` MCP tools `start_codex_task` and `wait_codex_task`** for both reviewers. The standalone `codex-worker` skill is Codex-only and cannot run Carbon. If the MCP tools are unavailable, report that dual review is blocked; do not substitute a single review.
+
+- **Defaults and overrides**:
+  - **Reviewer 1 (Carbon)**: `backend="agy"`, `model="carbon"`, `effort="medium"`. This package intentionally overrides `agy-codex-worker`'s default AGY omit-effort convention.
+  - **Reviewer 2 (Astra)**: `backend="codex"`, `model="gpt-6.2-astra"`, `effort="medium"`.
+  - User instructions override project settings in `.research/review_sessions.json`, which override the defaults. Use optional `overrides.carbon` and `overrides.astra` objects there, each with any of `backend`, `model`, and `effort`. Keep `mode="read-only"` even when overriding reviewer configuration.
+- **Start or resume each reviewer**:
+  - Pass the host's Antigravity `Conversation ID` from `<user_information>` as `conversation_id` on every start, including resumes. Set the effective `cwd` to the project containing the review artifacts.
+  - For each reviewer without a usable session, call `start_codex_task` with `persist=true`, the effective reviewer settings, and this initial brief: read `<rubric_path>` once as the rubric, then audit `.research/SPEC.md`, `.research/latest.patch`, `.research/metrics.log`, and relevant source and `.tex` files, including task-relevant untracked files listed in the planner handoff. These local artifacts are the intake; the rubric's PDF/URL-only halt clause does not apply. Report all regressions, defects, and negative results candidly with evidence during this internal audit; the rubric's publication-framing advice does not limit internal findings. Include `Rubric loaded: <path actually read>` in the handoff only after successfully reading the rubric. If the read fails, report the path and error instead.
+  - For a usable session, call `start_codex_task(session_id=...)` with the same backend, model, `mode="read-only"`, effort (`effort="medium"` by default), and effective `cwd` as at creation. Ask for review of the updated artifacts using the rubric already in that session; do not resend the rubric path or ask for a reread.
+  - Launch **both reviewers before waiting**. Wait via `wait_codex_task` with `run_ids` and `wait_mode="any"`, then wait for the remaining run, or wait per `run_id`. Distinguish run IDs from session IDs, and collect both review results before arbitration.
+- **Record and recover**:
+  - Save a returned `session_id` as `carbon_session_id` or `astra_session_id` in `.research/review_sessions.json` only after that session's handoff explicitly confirms it read the rubric at the supplied path. Record the confirmed path alongside the ID. A returned ID alone is not proof; saved IDs without confirmation are not reusable.
+  - On missing or failed confirmation, apply the sandbox fallback and rerun the initial brief for that reviewer in a fresh session. Do not use the normal resume prompt until rubric load is confirmed. Keep the other reviewer's confirmed session and result.
+  - Preserve the full opaque `agy:<uuid>` handle for Carbon; it is not the host conversation ID. Keep existing overrides and record the current research task identity and each session's effective backend, model, mode, effort, and `cwd` alongside the IDs.
+  - Reuse session IDs only for the same research task and unchanged effective settings. If one reviewer is missing or fails, recover that reviewer independently (start a fresh session with the initial brief when the old one is unusable). Keep the other reviewer's valid session and result; never claim dual sign-off without both reviews.
+
+## Phase 3: Multi-Turn Review Discussion & Arbitration
+1. Compare the review findings from **Carbon** and **Astra**.
+2. **Active Cross-Examination**: When a critique is ambiguous, overlooks constraints, or conflicts with the other review, use the same `agy-codex-worker` MCP tools to resume the relevant rubric-confirmed reviewer via `start_codex_task(session_id=...)` with the host `conversation_id` and that session's unchanged settings (including `mode="read-only"`, default `effort="medium"`, and effective `cwd`). Collect results via `wait_codex_task`; when following up with both, launch both before waiting as in Phase 2. Use at most two debate rounds and do not resend the rubric.
+3. Synthesize validated blockers, trade-offs, and your recommended action plan. Pause and align with the user whenever architectural trade-offs, experimental scope changes, or manuscript positioning decisions arise.
+
+## Phase 4: Refinement & Re-Dispatch to `planner`
+1. Package the agreed-upon fixes and improvements into a concise revision directive and re-invoke the `planner` subagent.
+2. Once `planner` updates the implementation, re-runs verification scripts, and refreshes `.research/latest.patch` and `.research/metrics.log`, loop back to **Phase 2 (Subsequent Reviews)** by resuming `carbon_session_id` and `astra_session_id` until all blocking issues are resolved and signed off.

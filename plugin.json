@@ -1,0 +1,18 @@
+{
+  "name": "advisor-auto-skill",
+  "displayName": "Advisor Auto Skill",
+  "version": "0.1.0",
+  "description": "Run a research advisor loop with a delegated planner, parallel Carbon and Astra reviews, and accessible paper figure rules.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "LaymanBrian",
+    "url": "https://github.com/LaymanBrian"
+  },
+  "homepage": "https://github.com/LaymanBrian/advisor-auto-skill",
+  "repository": "https://github.com/LaymanBrian/advisor-auto-skill",
+  "suggestedPrompts": [
+    "Draft a research plan and stop before implementation.",
+    "Run the experiment and have Carbon and Astra audit the results.",
+    "Revise the manuscript and recheck the evidence with both reviewers."
+  ]
+}

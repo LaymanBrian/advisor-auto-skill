@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">An open research notebook with two peer-review checks</title>
+  <rect x="13" y="13" width="102" height="102" rx="24" fill="#172940" stroke="#648094" stroke-width="2"/>
+  <path d="M64 49c-9-7-22-8-33-6v40c13-2 25 0 33 6 8-6 20-8 33-6V43c-11-2-24-1-33 6Z" fill="#f5f3e9"/>
+  <path d="M64 50v37" fill="none" stroke="#172940" stroke-width="3" stroke-linecap="round"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="4">
+    <path d="m40 65 5 5 10-12" stroke="#126d61"/>
+    <path d="m73 65 5 5 10-12" stroke="#1857a0"/>
+  </g>
+</svg>
