@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -98,6 +99,22 @@ class BundleTests(unittest.TestCase):
         self.assertIn("(README.zh-CN.md)", (ROOT / "README.md").read_text().splitlines()[2])
         self.assertIn("(README.md)", (ROOT / "README.zh-CN.md").read_text().splitlines()[2])
         self.assertTrue(os.access(ROOT / "install.sh", os.X_OK))
+
+    def test_reviewer_invocation_contract(self):
+        skill = (ROOT / "skills/research-advisor/SKILL.md").read_text()
+        defaults = dict(re.findall(r"\*\*Reviewer \d+ \((\w+)\)\*\*: ([^\n]+)", skill))
+        self.assertEqual(re.findall(r"`([^`]+)`", defaults["Carbon"]), [
+            'backend="agy"', 'model="Gemini 4 Carbon (Medium)"',
+        ])
+        self.assertEqual(re.findall(r"`([^`]+)`", defaults["Astra"]), [
+            'backend="codex"', 'model="gpt-6.2-astra"', 'effort="medium"',
+        ])
+        self.assertIn(
+            "Omit `effort` from every Carbon call, including initial launches, retries, and resumes.",
+            skill,
+        )
+        self.assertIn("only `overrides.astra` may set `effort`", skill)
+        self.assertIn("omit `effort` for Carbon", skill)
 
 
 class InstallTests(unittest.TestCase):

@@ -2,7 +2,7 @@
   "name": "advisor-auto-skill",
   "displayName": "Advisor Auto Skill",
   "version": "0.1.0",
-  "description": "Run a research advisor loop with a delegated planner, parallel Carbon and Astra reviews, and accessible paper figure rules.",
+  "description": "Run a research advisor loop with a delegated planner, parallel reviews by Gemini 4 Carbon (Medium) and Astra, and accessible paper figure rules.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "LaymanBrian",
