@@ -7,7 +7,7 @@
 ## 工作流程
 
 1. `research-advisor` 技能将研究目标转成验收标准，并调用原生 `planner` 子代理。
-2. Planner 编写 `.research/SPEC.md`，待设计确定后委派实现并运行验证。它将已跟踪文件的差异保存到 `.research/latest.patch`，将关键结果写入 `.research/metrics.log`，并在交接时列出与任务相关的新建未跟踪文件。
+2. Planner 编写 `.research/SPEC.md`，待设计确定后委派实现并运行验证。已跟踪文件的差异保存到 `.research/latest.patch`，关键结果写入 `.research/metrics.log`，详细命令日志放在 `.research/logs/`。交接时会列出与任务相关的新建未跟踪文件，新的 Planner 可根据 `.research/STATE.md` 接续工作。
 3. Carbon 和 Astra 在各自的只读会话中独立审查同一批材料。研究顾问对照评审意见，将议定的修改交回 Planner，并恢复两个评审会话进行复审。
 
 插件还提供论文图表规则，涵盖无障碍配色、非颜色编码、图注和矢量输出。

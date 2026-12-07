@@ -132,6 +132,49 @@ class BundleTests(unittest.TestCase):
                     self.assertIn(guidance, body)
         self.assertIn("preserves the ongoing multi-step plan", phase_bodies["1"])
 
+    def test_planner_offloads_verbose_command_logs(self):
+        planner = (ROOT / "agents/planner.md").read_text()
+        scripts = planner.split("3. **Delegate Implementation & Run Host Scripts**:", 1)[1]
+        scripts = scripts.split("4. **Handoff**:", 1)[0]
+        for guidance in (
+            "mkdir -p .research/logs",
+            "> .research/logs/<step>.log 2>&1",
+            "exit status plus concise extracted metrics or a short tail of a failing log",
+            "structured key results to `.research/metrics.log`",
+            "background wait flow rather than repeatedly polling `wait_codex_task`",
+        ):
+            self.assertIn(guidance, scripts)
+
+    def test_planner_checkpoints_completion_and_decision_gate(self):
+        planner = (ROOT / "agents/planner.md").read_text()
+        investigation, workflow = planner.split("2. **Decision Gate", 1)
+        gate, handoff = workflow.split("4. **Handoff**:", 1)
+        gate = gate.split("3. **Delegate Implementation", 1)[0]
+        self.assertIn("On resumption, read `.research/SPEC.md`, `.research/STATE.md`", investigation)
+        self.assertIn("Update the `.research/STATE.md` checkpoint described in Step 4 before returning", gate)
+        self.assertIn("Before returning on completion or Decision Gate escalation", handoff)
+        for detail in (
+            ".research/STATE.md", "active milestone/status", "completed and pending items",
+            "settled decisions", "modified and untracked files", "latest metrics summary",
+            "resumable same-task `codex_session_id`",
+        ):
+            self.assertIn(detail, handoff)
+
+    def test_advisor_rotates_planner_and_passes_resume_artifacts(self):
+        skill = (ROOT / "skills/research-advisor/SKILL.md").read_text()
+        phases = re.split(r"^## Phase (\d+):[^\n]*\n", skill, flags=re.MULTILINE)
+        phase_bodies = dict(zip(phases[1::2], phases[2::2]))
+        for phase in ("1", "4"):
+            with self.subTest(phase=phase):
+                for guidance in (
+                    "`invoke_subagent`", "new milestone or task checkpoint",
+                    "after a heavy build or experiment run", "via `manage_subagents`",
+                    "`send_message` only for immediate Decision Gate continuation or a small follow-up",
+                    ".research/SPEC.md", ".research/STATE.md", ".research/metrics.log",
+                ):
+                    self.assertIn(guidance, phase_bodies[phase])
+        self.assertIn("after 1–2 substantial revision rounds", phase_bodies["4"])
+
 
 class InstallTests(unittest.TestCase):
     def setUp(self):

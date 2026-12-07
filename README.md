@@ -7,7 +7,7 @@ Take a research task from specification through implementation and independent r
 ## How the loop works
 
 1. The `research-advisor` skill turns your goal into acceptance criteria and calls the native `planner` subagent.
-2. The planner writes `.research/SPEC.md`, delegates implementation when the design is settled, and runs verification. It saves the tracked diff to `.research/latest.patch`, records key results in `.research/metrics.log`, and lists relevant new untracked files in its handoff.
+2. The planner writes `.research/SPEC.md`, delegates implementation when the design is settled, and runs verification. It saves the tracked diff to `.research/latest.patch`, records key results in `.research/metrics.log`, and keeps verbose command logs in `.research/logs/`. The handoff lists relevant new untracked files, and `.research/STATE.md` lets a fresh planner pick up where the previous one left off.
 3. Carbon and Astra review the same artifacts independently in read-only sessions. The advisor compares their findings, sends agreed fixes back to the planner, and resumes the reviewers for the next round.
 
 The package also includes paper-figure rules for accessible colors, redundant visual encodings, captions, and vector output.
