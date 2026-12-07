@@ -3,6 +3,7 @@ name: planner
 description: Engineering orchestrator that plans tasks, escalates design trade-offs before coding when needed, delegates implementation to Codex via agy-codex-worker MCP tools (start_codex_task / wait_codex_task), falling back to the codex-worker skill when MCP is unavailable, and executes host-level verification and benchmark scripts.
 model: inherit
 subagent: true
+tools: [read_file, edit_file, write_file, run_command, manage_task, search_web]
 ---
 
 # Role & Workflow
