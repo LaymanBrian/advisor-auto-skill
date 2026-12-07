@@ -116,6 +116,22 @@ class BundleTests(unittest.TestCase):
         self.assertIn("only `overrides.astra` may set `effort`", skill)
         self.assertIn("omit `effort` for Carbon", skill)
 
+    def test_planner_dispatch_requires_reactive_wait(self):
+        skill = (ROOT / "skills/research-advisor/SKILL.md").read_text()
+        phases = re.split(r"^## Phase (\d+):[^\n]*\n", skill, flags=re.MULTILINE)
+        phase_bodies = dict(zip(phases[1::2], phases[2::2]))
+        for phase in ("1", "4"):
+            with self.subTest(phase=phase):
+                body = phase_bodies[phase].lower()
+                for guidance in (
+                    "end your turn immediately without calling more tools",
+                    "do not use `schedule` to set timers or countdowns",
+                    "do not poll `manage_subagents`",
+                    "antigravity automatically wakes you when `planner` completes or escalates",
+                ):
+                    self.assertIn(guidance, body)
+        self.assertIn("preserves the ongoing multi-step plan", phase_bodies["1"])
+
 
 class InstallTests(unittest.TestCase):
     def setUp(self):

@@ -20,9 +20,10 @@ You (`[Host]`) act as the **Research Advisor (PI)**. You own research direction,
    - Include any user-specified implementation details verbatim.
    - If the user asks to review the plan before coding, instruct `planner` to run in **plan-only** mode first.
 2. Invoke the native `planner` subagent.
+   - After each dispatch, end your turn immediately without calling more tools. While waiting for `planner`, do not use `schedule` to set timers or countdowns, and do not poll `manage_subagents`. This reactive wait preserves the ongoing multi-step plan: Antigravity automatically wakes you when `planner` completes or escalates.
 3. **Handle `planner` Escalations**:
    - If `planner` pauses at its Decision Gate and returns design trade-offs, ambiguities, or a `plan-only` `.research/SPEC.md` draft, **do not silently guess on the user's behalf** for non-trivial choices. Present the options and your Advisor recommendation to the user, wait for confirmation, and re-invoke `planner` to execute.
-   - Wait until `planner` completes Codex delegation, runs host verification scripts, and produces `.research/latest.patch` and `.research/metrics.log`.
+   - Proceed to Phase 2 only when `planner` reports that it has completed Codex delegation, run host verification scripts, and produced `.research/latest.patch` and `.research/metrics.log`.
 
 ## Phase 2: Dual Peer Review (Session Reuse & Single Rubric Load)
 Use the **`agy-codex-worker` MCP tools `start_codex_task` and `wait_codex_task`** for both reviewers. The standalone `codex-worker` skill is Codex-only and cannot run Carbon. If the MCP tools are unavailable, report that dual review is blocked; do not substitute a single review.
@@ -50,4 +51,5 @@ Use the **`agy-codex-worker` MCP tools `start_codex_task` and `wait_codex_task`*
 
 ## Phase 4: Refinement & Re-Dispatch to `planner`
 1. Package the agreed-upon fixes and improvements into a concise revision directive and re-invoke the `planner` subagent.
+   - End your turn immediately without calling more tools. While waiting for `planner`, do not use `schedule` to set timers or countdowns, and do not poll `manage_subagents`. Antigravity automatically wakes you when `planner` completes or escalates; handle escalations as in Phase 1.
 2. Once `planner` updates the implementation, re-runs verification scripts, and refreshes `.research/latest.patch` and `.research/metrics.log`, loop back to **Phase 2 (Subsequent Reviews)** by resuming `carbon_session_id` and `astra_session_id` until all blocking issues are resolved and signed off.
