@@ -86,7 +86,7 @@ class BundleTests(unittest.TestCase):
             self.assertIn(required, skill)
         planner = (ROOT / "agents/planner.md").read_text().split("---\n", 2)[1]
         frontmatter = dict(line.split(": ", 1) for line in planner.splitlines())
-        self.assertEqual(set(frontmatter), {"name", "description", "model", "subagent"})
+        self.assertEqual(set(frontmatter), {"name", "description", "model", "subagent", "tools"})
         self.assertEqual(frontmatter["name"], "planner")
         self.assertEqual(frontmatter["model"], "inherit")
         self.assertEqual(frontmatter["subagent"], "true")
@@ -160,20 +160,45 @@ class BundleTests(unittest.TestCase):
         ):
             self.assertIn(detail, handoff)
 
-    def test_advisor_rotates_planner_and_passes_resume_artifacts(self):
+    def test_advisor_reuses_planner_until_a_rotation_trigger_applies(self):
         skill = (ROOT / "skills/research-advisor/SKILL.md").read_text()
         phases = re.split(r"^## Phase (\d+):[^\n]*\n", skill, flags=re.MULTILINE)
         phase_bodies = dict(zip(phases[1::2], phases[2::2]))
-        for phase in ("1", "4"):
-            with self.subTest(phase=phase):
-                for guidance in (
-                    "`invoke_subagent`", "new milestone or task checkpoint",
-                    "after a heavy build or experiment run", "via `manage_subagents`",
-                    "`send_message` only for immediate Decision Gate continuation or a small follow-up",
-                    ".research/SPEC.md", ".research/STATE.md", ".research/metrics.log",
-                ):
-                    self.assertIn(guidance, phase_bodies[phase])
-        self.assertIn("after 1–2 substantial revision rounds", phase_bodies["4"])
+        dispatch, refinement = phase_bodies["1"], phase_bodies["4"]
+        self.assertNotIn("Default to a fresh `planner`", skill)
+        self.assertIn("If no `planner` exists, start one via `invoke_subagent`", dispatch)
+        self.assertIn(
+            "reuse the existing `planner` via `send_message` for Decision Gate continuation "
+            "and same-milestone Phase 4 fixes unless a rotation trigger applies",
+            dispatch,
+        )
+        self.assertIn("Keep `planner` alive and idle throughout Phase 2/3 dual review", dispatch)
+        self.assertIn("Do not kill it when it returns before review", dispatch)
+        for phase in ("2", "3"):
+            with self.subTest(review_phase=phase):
+                self.assertNotIn("`manage_subagents`", phase_bodies[phase])
+
+        self.assertIn(
+            "reuse the existing `planner` via `send_message` for the initial 1–2 same-milestone "
+            "revision rounds while its context remains light and no Phase 1 rotation trigger applies",
+            refinement,
+        )
+        self.assertIn("If a trigger applies, follow the Phase 1 rotation and checkpoint handoff", refinement)
+
+        triggers = re.search(r"Rotate only at dispatch, and only when\*\*:\n((?:     - [^\n]+\n)+)", dispatch)
+        self.assertIsNotNone(triggers)
+        trigger_lines = triggers[1].splitlines()
+        self.assertEqual(len(trigger_lines), 3)
+        self.assertIn("new milestone or task checkpoint after the current milestone is signed off", trigger_lines[0])
+        self.assertIn("next dispatch after a heavy build or experiment run", trigger_lines[1])
+        self.assertIn("two or more substantial revision rounds, or there is clear context pressure", trigger_lines[2])
+        self.assertRegex(
+            dispatch,
+            r"Only when rotating, retire the old `planner` via `manage_subagents`, "
+            r"then launch a fresh `planner` via `invoke_subagent`\.[^\n]+"
+            r"resume from `\.research/SPEC\.md`, `\.research/STATE\.md`, "
+            r"and the relevant entries in `\.research/metrics\.log`",
+        )
 
 
 class InstallTests(unittest.TestCase):

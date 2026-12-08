@@ -20,13 +20,17 @@ You (`[Host]`) act as the **Research Advisor (PI)**. You own research direction,
    - Include any user-specified implementation details verbatim.
    - If the user asks to review the plan before coding, instruct `planner` to run in **plan-only** mode first.
 2. Dispatch the native `planner` subagent for a bounded slice of work.
-   - Default to a fresh `planner` via `invoke_subagent`. Always rotate at a new milestone or task checkpoint and on the next dispatch after a heavy build or experiment run. Retire finished `planner` instances via `manage_subagents` when no longer needed, before dispatching the replacement.
-   - Give a fresh `planner` the new milestone or revision directive and, when resuming, instruct it to read `.research/SPEC.md`, `.research/STATE.md`, and the relevant entries in `.research/metrics.log` rather than replaying prior conversation or logs.
-   - When rotation is not due, reuse an existing `planner` via `send_message` only for immediate Decision Gate continuation or a small follow-up within the same milestone.
+   - If no `planner` exists, start one via `invoke_subagent`. Otherwise, reuse the existing `planner` via `send_message` for Decision Gate continuation and same-milestone Phase 4 fixes unless a rotation trigger applies.
+   - **Rotate only at dispatch, and only when**:
+     - Moving to a new milestone or task checkpoint after the current milestone is signed off.
+     - Making the next dispatch after a heavy build or experiment run.
+     - The same `planner` has completed two or more substantial revision rounds, or there is clear context pressure.
+   - Only when rotating, retire the old `planner` via `manage_subagents`, then launch a fresh `planner` via `invoke_subagent`. Give it the new directive and instruct it to resume from `.research/SPEC.md`, `.research/STATE.md`, and the relevant entries in `.research/metrics.log` rather than replaying prior conversation or logs.
    - After each dispatch, end your turn immediately without calling more tools. While waiting for `planner`, do not use `schedule` to set timers or countdowns, and do not poll `manage_subagents`. This reactive wait preserves the ongoing multi-step plan: Antigravity automatically wakes you when `planner` completes or escalates.
 3. **Handle `planner` Escalations**:
    - If `planner` pauses at its Decision Gate and returns design trade-offs, ambiguities, or a `plan-only` `.research/SPEC.md` draft, **do not silently guess on the user's behalf** for non-trivial choices. Present the options and your Advisor recommendation to the user, wait for confirmation, and dispatch `planner` to execute using the rules above.
    - Proceed to Phase 2 only when `planner` reports that it has completed Codex delegation, run host verification scripts, and produced `.research/latest.patch` and `.research/metrics.log`.
+   - **Keep `planner` alive and idle throughout Phase 2/3 dual review.** Do not kill it when it returns before review, even if its last run means rotation is due on the next dispatch. An idle subagent costs no tokens, and Phase 4 may reuse it.
 
 ## Phase 2: Dual Peer Review (Session Reuse & Single Rubric Load)
 Use the **`agy-codex-worker` MCP tools `start_codex_task` and `wait_codex_task`** for both reviewers. The standalone `codex-worker` skill is Codex-only and cannot run Carbon. If the MCP tools are unavailable, report that dual review is blocked; do not substitute a single review.
@@ -54,7 +58,6 @@ Use the **`agy-codex-worker` MCP tools `start_codex_task` and `wait_codex_task`*
 
 ## Phase 4: Refinement & Re-Dispatch to `planner`
 1. Package the agreed-upon fixes and improvements into a concise revision directive and apply the Phase 1 dispatch rules.
-   - Rotate via `invoke_subagent` for a new milestone or task checkpoint, after a heavy build or experiment run, or after 1–2 substantial revision rounds with the current `planner`. Retire finished instances via `manage_subagents` when no longer needed, before the next dispatch. Use `send_message` only for immediate Decision Gate continuation or a small follow-up within the same milestone when rotation is not due.
-   - Instruct the fresh `planner` to resume from `.research/SPEC.md`, `.research/STATE.md`, and the relevant entries in `.research/metrics.log` alongside the revision directive.
+   - After review and arbitration, reuse the existing `planner` via `send_message` for the initial 1–2 same-milestone revision rounds while its context remains light and no Phase 1 rotation trigger applies. If a trigger applies, follow the Phase 1 rotation and checkpoint handoff instead.
    - End your turn immediately without calling more tools. While waiting for `planner`, do not use `schedule` to set timers or countdowns, and do not poll `manage_subagents`. Antigravity automatically wakes you when `planner` completes or escalates; handle escalations as in Phase 1.
 2. Once `planner` updates the implementation, re-runs verification scripts, and refreshes `.research/latest.patch` and `.research/metrics.log`, loop back to **Phase 2 (Subsequent Reviews)** by resuming `carbon_session_id` and `astra_session_id` until all blocking issues are resolved and signed off.
