@@ -156,9 +156,75 @@ class BundleTests(unittest.TestCase):
         for detail in (
             ".research/STATE.md", "active milestone/status", "completed and pending items",
             "settled decisions", "modified and untracked files", "latest metrics summary",
-            "resumable same-task `codex_session_id`",
+            "scope", "unresolved findings", "acceptance criteria", "verification evidence",
+            "Never save or carry a completed write `codex_session_id` into the next round",
         ):
             self.assertIn(detail, handoff)
+        self.assertNotIn("resumable same-task `codex_session_id`", handoff)
+
+    def test_read_only_findings_do_not_seed_write_sessions(self):
+        planner = (ROOT / "agents/planner.md").read_text()
+        self.assertIn(
+            "after read-only discovery, audit, or review, never pass `session_id` or `fork_from_session_id`",
+            planner,
+        )
+        self.assertIn("file/line anchors, spec path, required fixes, and verification commands", planner)
+        self.assertIn("same fresh-start rules to the standalone fallback", planner)
+        self.assertIn("Antigravity `conversation_id`", planner)
+
+    def test_write_resume_is_limited_to_one_small_verification_fix(self):
+        planner = (ROOT / "agents/planner.md").read_text()
+        for guidance in (
+            "fresh Codex write session for initial implementation and each distinct",
+            "post-implementation audit or peer-review repair batch",
+            "at most one immediate, narrow resume per batch",
+            "only to fix a failed verification check in that same batch",
+            "`context.last_input_tokens`, when reported, is `< 150000`",
+            "Always start fresh at `>= 150000`, on a new audit or review round",
+            "re-run the required checks",
+        ):
+            self.assertIn(guidance, planner)
+
+    def test_review_sessions_expire_per_candidate_and_reviewer(self):
+        skill = (ROOT / "skills/research-advisor/SKILL.md").read_text()
+        _, dispatch, review, debate, revision = re.split(r"^## Phase \d+:.*$", skill, flags=re.MULTILINE)
+        self.assertIn("Never forward a completed `codex_session_id` across rounds", dispatch)
+        for guidance in (
+            "two fresh independent read-only sessions for every new milestone and after every implementation revision",
+            "without `session_id` or `fork_from_session_id`",
+            "Verify each prior blocker against the current candidate",
+            "For each reviewer record `milestone`, `candidate`, and `last_activity_at` (ISO 8601",
+            "Invalidate legacy entries missing any of the three lifecycle fields",
+            "Expire both IDs on milestone or candidate change and at sign-off",
+            "idle time `>= 30 minutes`", "reported context `>= 150000`", "Preserve `overrides`",
+        ):
+            self.assertIn(guidance, review)
+        for guidance in (
+            "Resume only for immediate clarification on the unchanged candidate in the same milestone",
+            "idle `< 30 minutes` since `last_activity_at`", "`context.last_input_tokens` `< 150000` if reported",
+            "at most two debate rounds per candidate", "both reviewers approve the same candidate",
+        ):
+            self.assertIn(guidance, debate)
+        self.assertIn("fresh Codex write session for this repair batch", revision)
+        self.assertIn("two fresh independent reviews", revision)
+        self.assertNotIn("by resuming `carbon_session_id`", revision)
+
+    def test_worker_briefs_batch_shell_work_without_polling(self):
+        planner = (ROOT / "agents/planner.md").read_text()
+        skill = (ROOT / "skills/research-advisor/SKILL.md").read_text()
+        writer = planner.split("Include in every worker brief", 1)[1].splitlines()[0]
+        reviewer = skill.split("Include in every Phase 2 and Phase 3 reviewer prompt", 1)[1].splitlines()[0]
+        self.assertIn("including retries and standalone fallback", writer)
+        self.assertIn("Keep verbose logs on disk where writes are allowed", writer)
+        self.assertIn("including retries", reviewer)
+        self.assertIn("Stay read-only: never write files or logs", reviewer)
+        for brief in (writer, reviewer):
+            for guidance in (
+                "Batch related reads and searches into one shell call", "Chain dependent checks with `&&`",
+                "long initial wait or background completion notification instead of tight `exec`/`wait` polling",
+                "exit statuses, concise metrics, and focused failure excerpts, not raw logs",
+            ):
+                self.assertIn(guidance, brief)
 
     def test_advisor_reuses_planner_until_a_rotation_trigger_applies(self):
         skill = (ROOT / "skills/research-advisor/SKILL.md").read_text()
