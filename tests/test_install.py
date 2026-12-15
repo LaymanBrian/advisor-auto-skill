@@ -107,7 +107,7 @@ class BundleTests(unittest.TestCase):
             'backend="agy"', 'model="Gemini 4 Carbon (Medium)"',
         ])
         self.assertEqual(re.findall(r"`([^`]+)`", defaults["Astra"]), [
-            'backend="codex"', 'model="gpt-6.3-astra"', 'effort="high"',
+            'backend="codex"', 'model="gpt-6.3-astra"', 'effort="medium"',
         ])
         self.assertIn(
             "Omit `effort` from every Carbon call, including initial launches, retries, and resumes.",
@@ -115,6 +115,11 @@ class BundleTests(unittest.TestCase):
         )
         self.assertIn("only `overrides.astra` may set `effort`", skill)
         self.assertIn("omit `effort` for Carbon", skill)
+
+    def test_planner_inherits_worker_effort_by_default(self):
+        planner = (ROOT / "agents/planner.md").read_text()
+        self.assertIn("Omit `effort` by default to inherit Codex's configured `model_reasoning_effort`", planner)
+        self.assertIn("Pass `effort` only when the user or task explicitly requests it", planner)
 
     def test_planner_dispatch_requires_reactive_wait(self):
         skill = (ROOT / "skills/research-advisor/SKILL.md").read_text()

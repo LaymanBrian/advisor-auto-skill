@@ -56,14 +56,14 @@ Planner、研究顾问技能、评审准则及 `paper-figures.md` 规则会安�
 | 评审员 | 后端 | 模型 | 推理力度 |
 | --- | --- | --- | --- |
 | Carbon | `agy` | `Gemini 4 Carbon (Medium)` | 不传 `effort`；模型名称已包含 Medium。 |
-| Astra | `codex` | `gpt-6.3-astra` | `high` |
+| Astra | `codex` | `gpt-6.3-astra` | `medium` |
 
 可在请求中为任一评审员指定后端或模型。只有 Astra 支持覆盖 `effort`。若要保存项目默认值，可将 `overrides` 对象合并到 `.research/review_sessions.json`，保留已有的其他字段：
 
 ```json
 {
   "overrides": {
-    "astra": {"effort": "medium"}
+    "astra": {"effort": "high"}
   }
 }
 ```

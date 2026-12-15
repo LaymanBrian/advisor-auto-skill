@@ -56,14 +56,14 @@ Both modes support `--dry-run` to preview changes. Reinstalling is safe when man
 | Reviewer | Backend | Model | Effort |
 | --- | --- | --- | --- |
 | Carbon | `agy` | `Gemini 4 Carbon (Medium)` | Omit `effort`; Medium is part of the model name. |
-| Astra | `codex` | `gpt-6.3-astra` | `high` |
+| Astra | `codex` | `gpt-6.3-astra` | `medium` |
 
 Override either reviewer's backend or model in your request. Only Astra accepts an `effort` override. For project defaults, merge an `overrides` object into `.research/review_sessions.json`, leaving any other fields in place:
 
 ```json
 {
   "overrides": {
-    "astra": {"effort": "medium"}
+    "astra": {"effort": "high"}
   }
 }
 ```
