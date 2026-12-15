@@ -107,7 +107,7 @@ class BundleTests(unittest.TestCase):
             'backend="agy"', 'model="Gemini 4 Carbon (Medium)"',
         ])
         self.assertEqual(re.findall(r"`([^`]+)`", defaults["Astra"]), [
-            'backend="codex"', 'model="gpt-6.2-astra"', 'effort="medium"',
+            'backend="codex"', 'model="gpt-6.3-astra"', 'effort="high"',
         ])
         self.assertIn(
             "Omit `effort` from every Carbon call, including initial launches, retries, and resumes.",

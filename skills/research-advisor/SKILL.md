@@ -39,7 +39,7 @@ Use the **`agy-codex-worker` MCP tools `start_codex_task` and `wait_codex_task`*
 - **Review boundary**: Start two fresh independent read-only sessions for every new milestone and after every implementation revision, including manuscript fixes. Assign a distinct `candidate` ID to each version under review (e.g. `P2-3/r2`); reused patch paths do not identify a version. Each session covers one milestone and one candidate-review cycle. Only Phase 3 may resume it.
 - **Defaults and overrides**:
   - **Reviewer 1 (Carbon)**: `backend="agy"`, `model="Gemini 4 Carbon (Medium)"`.
-  - **Reviewer 2 (Astra)**: `backend="codex"`, `model="gpt-6.2-astra"`, `effort="medium"`.
+  - **Reviewer 2 (Astra)**: `backend="codex"`, `model="gpt-6.3-astra"`, `effort="high"`.
   - Omit `effort` from every Carbon call, including initial launches, retries, and resumes. The model name already specifies Medium.
   - User instructions override project settings in `.research/review_sessions.json`, which override the defaults. Both `overrides.carbon` and `overrides.astra` may set `backend` and `model`; only `overrides.astra` may set `effort`. Ignore Carbon effort overrides from requests or existing project settings. Keep `mode="read-only"` even when overriding reviewer configuration.
 - **Dispatch**:
