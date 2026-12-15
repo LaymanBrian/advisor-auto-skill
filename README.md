@@ -8,11 +8,15 @@ Take a research task from specification through implementation and independent r
 
 1. The `research-advisor` skill turns your goal into acceptance criteria and calls the native `planner` subagent.
 2. The planner writes `.research/SPEC.md`, delegates implementation when the design is settled, and runs verification. It saves the tracked diff to `.research/latest.patch`, records key results in `.research/metrics.log`, and keeps verbose command logs in `.research/logs/`. The handoff lists relevant new untracked files, and `.research/STATE.md` lets a fresh planner pick up where the previous one left off.
-3. Carbon and Astra start independent, read-only reviews at each new milestone and after every revision. Both check the current candidate against prior blockers. The advisor sends agreed fixes back to the planner and requires both reviewers to approve the same candidate.
+3. Carbon and Astra independently review the first candidate of each milestone in fresh, read-only sessions. The advisor sends agreed fixes to the planner. Every non-GPT reviewer starts a fresh review after each revision.
+
+The advisor filters out GPT's over-engineering, over-defensiveness, and nitpicking. For default Astra and any `gpt-*` override, the advisor skips re-review by default, allows a second review only when genuinely necessary, and never allows a third in the same milestone. Both reviewers share this limit. If both use GPT, the opening reviews use both slots.
+
+When GPT re-review is skipped or capped, sign-off requires approval of the current candidate from every non-GPT reviewer and evidence that all validated blockers are resolved. With two GPT reviewers, the advisor checks the evidence against your acceptance criteria without waiting for further approval.
 
 The native planner can stay active, but initial implementation and each repair batch start in a fresh Codex write session. Read-only findings pass through a brief, never a session resume or fork. Within a batch, the planner may resume once for an immediate, narrow fix to a failed verification check, then must re-run verification.
 
-Review sessions can resume only for immediate clarification of the unchanged candidate, with less than 30 minutes of inactivity and at most two debate rounds per candidate. For both writers and reviewers, a reported `context.last_input_tokens` of 150,000 or more requires a fresh session on the next dispatch.
+In Phase 3, each non-GPT reviewer (normally Carbon) may debate for up to two rounds per candidate. GPT gets no follow-up by default and at most one round to clarify a critical finding. Review sessions can resume only for immediate clarification of the unchanged candidate after less than 30 minutes of inactivity. For both writers and reviewers, a reported `context.last_input_tokens` of 150,000 or more requires a fresh session on the next dispatch.
 
 The package also includes paper-figure rules for accessible colors, redundant visual encodings, captions, and vector output.
 
@@ -64,4 +68,4 @@ Override either reviewer's backend or model in your request. Only Astra accepts 
 }
 ```
 
-Request overrides take precedence. The advisor tracks `milestone`, `candidate`, and `last_activity_at` per reviewer. Missing fields or changes to the task or reviewer settings invalidate the affected session. Sign-off expires both sessions without clearing project overrides.
+Request overrides take precedence. The advisor tracks `milestone`, `candidate`, and `last_activity_at` per reviewer. Missing fields or changes to the task or reviewer settings invalidate the affected session. Sign-off expires both sessions without clearing project overrides. The shared `gpt_review_count` resets only at a new milestone.

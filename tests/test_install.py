@@ -190,7 +190,8 @@ class BundleTests(unittest.TestCase):
         _, dispatch, review, debate, revision = re.split(r"^## Phase \d+:.*$", skill, flags=re.MULTILINE)
         self.assertIn("Never forward a completed `codex_session_id` across rounds", dispatch)
         for guidance in (
-            "two fresh independent read-only sessions for every new milestone and after every implementation revision",
+            "a fresh independent read-only session for each selected reviewer",
+            "Never resume across candidates or milestones",
             "without `session_id` or `fork_from_session_id`",
             "Verify each prior blocker against the current candidate",
             "For each reviewer record `milestone`, `candidate`, and `last_activity_at` (ISO 8601",
@@ -202,12 +203,65 @@ class BundleTests(unittest.TestCase):
         for guidance in (
             "Resume only for immediate clarification on the unchanged candidate in the same milestone",
             "idle `< 30 minutes` since `last_activity_at`", "`context.last_input_tokens` `< 150000` if reported",
-            "at most two debate rounds per candidate", "both reviewers approve the same candidate",
+            "return to Phase 2 selection instead of following up",
         ):
             self.assertIn(guidance, debate)
         self.assertIn("fresh Codex write session for this repair batch", revision)
-        self.assertIn("two fresh independent reviews", revision)
+        self.assertIn("return to Phase 2 selection with a new candidate ID", revision)
+        self.assertIn("the same milestone's `gpt_review_count`", revision)
         self.assertNotIn("by resuming `carbon_session_id`", revision)
+
+    def test_gpt_arbitration_follows_the_effective_model(self):
+        skill = (ROOT / "skills/research-advisor/SKILL.md").read_text()
+        core = skill.split("## Phase 1:", 1)[0]
+        self.assertIn("any effective `gpt-*` model", core)
+        self.assertIn("default Astra and either reviewer after overrides", core)
+        self.assertIn(
+            "a paranoid model notorious for over-engineering, over-defensiveness, and nitpicking",
+            core,
+        )
+        self.assertIn("Reject speculative, over-engineered, or nitpicky demands", core)
+
+    def test_gpt_reviews_are_capped_across_milestone_revisions(self):
+        skill = (ROOT / "skills/research-advisor/SKILL.md").read_text()
+        review = skill.split("## Phase 2:", 1)[1].split("## Phase 3:", 1)[0]
+        for guidance in (
+            "first candidate of each new milestone, always select both Carbon and Astra",
+            "On every revision, select every non-GPT reviewer for a fresh review",
+            "Skip GPT re-review by default after fixes",
+            "Only `[Host]` may authorize a second fresh GPT review when genuinely necessary",
+            "Never run a third GPT review in the same milestone",
+            "shared `gpt_review_count` per milestone in `.research/review_sessions.json`",
+            "Reset the count to zero only on a new milestone",
+            "check that the count is below two and save the increment",
+            "the opening dual review consumes both slots",
+            "Never repeat a completed GPT review as a retry or replacement",
+            "If none are due, proceed directly to Phase 3 arbitration",
+        ):
+            self.assertIn(guidance, review)
+
+    def test_gpt_debate_is_optional_and_limited_to_one_critical_clarification(self):
+        skill = (ROOT / "skills/research-advisor/SKILL.md").read_text()
+        debate = skill.split("## Phase 3:", 1)[1].split("## Phase 4:", 1)[0]
+        self.assertIn("per reviewer and candidate across replacements", debate)
+        self.assertIn("non-GPT reviewer (including default Carbon) at most two debate rounds", debate)
+        self.assertIn("For GPT, make no follow-up by default", debate)
+        self.assertIn("at most one debate round per candidate only when genuinely necessary "
+                      "to clarify a critical finding", debate)
+        self.assertIn("Never ask GPT a second time", debate)
+
+    def test_sign_off_does_not_require_skipped_gpt_reviews(self):
+        skill = (ROOT / "skills/research-advisor/SKILL.md").read_text()
+        sign_off = skill.split("**Sign off**", 1)[1].split("## Phase 4:", 1)[0]
+        for guidance in (
+            "every non-GPT reviewer approves the current candidate",
+            "`[Host]` verifies with evidence that all validated prior and current blockers are resolved",
+            "Document any GPT objection you reject",
+            "When GPT re-review is skipped or capped, do not wait for fresh GPT approval",
+            "If both reviewers use GPT, decide from verified evidence and alignment with the user's acceptance criteria",
+        ):
+            self.assertIn(guidance, sign_off)
+        self.assertNotIn("Sign off only when both reviewers approve", skill)
 
     def test_worker_briefs_batch_shell_work_without_polling(self):
         planner = (ROOT / "agents/planner.md").read_text()
@@ -238,7 +292,7 @@ class BundleTests(unittest.TestCase):
             "and same-milestone Phase 4 fixes unless a rotation trigger applies",
             dispatch,
         )
-        self.assertIn("Keep `planner` alive and idle throughout Phase 2/3 dual review", dispatch)
+        self.assertIn("Keep `planner` alive and idle throughout Phase 2/3 review", dispatch)
         self.assertIn("Do not kill it when it returns before review", dispatch)
         for phase in ("2", "3"):
             with self.subTest(review_phase=phase):
